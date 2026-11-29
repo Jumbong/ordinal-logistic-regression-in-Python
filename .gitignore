@@ -1,0 +1,6 @@
+/01_INPUTS/
+/firms.RData
+/.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store

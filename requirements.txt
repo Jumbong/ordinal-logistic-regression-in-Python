@@ -1,0 +1,7 @@
+ipykernel
+matplotlib
+notebook
+numpy
+pandas
+scipy
+statsmodels
