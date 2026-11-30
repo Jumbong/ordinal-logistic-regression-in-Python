@@ -27,3 +27,7 @@ Open `launch.ipynb` and run all cells. When the input is missing, the notebook d
 - Diagnostics and performance for the 1,023 candidate models. [Model selection workbook](02_OUTPUTS/ordinal_model_selection.xlsx)
 - Mean risk driver values by observed grade. [Risk driver profiles](02_OUTPUTS/risk_driver_profiles.png)
 - Six-driver model validation on Train, Test, and OOT. [Confusion matrices](02_OUTPUTS/six_driver_confusion_matrices.png) · [Rating replication tables](02_OUTPUTS/six_driver_signed_replication.png)
+
+## License
+
+The project code is licensed under the MIT License. [License text](LICENSE)
