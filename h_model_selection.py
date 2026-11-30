@@ -25,7 +25,7 @@ from g_brant_LRT import _brant_from_design, _fit_nonparallel, _MIN_LOGIT_GAP
 
 
 ALPHA = 0.05
-PROJECT_DIR = Path(__file__).resolve().parents[1]
+PROJECT_DIR = Path(__file__).resolve().parent
 
 
 @dataclass
