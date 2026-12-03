@@ -3,7 +3,6 @@
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from itertools import combinations
-from pathlib import Path
 import warnings
 
 import numpy as np
@@ -22,10 +21,10 @@ from e_preselection_analysis import (
     vif_screen,
 )
 from g_brant_LRT import _brant_from_design, _fit_nonparallel, _MIN_LOGIT_GAP
+from simulate_firms import simulate_firms
 
 
 ALPHA = 0.05
-PROJECT_DIR = Path(__file__).resolve().parent
 
 
 @dataclass
@@ -327,16 +326,16 @@ def iter_model_results(search: SearchData, workers: int = 1):
 
 
 def load_project_search():
-    """Replay the notebook pipeline through LASSO and prepare the model search."""
-    data = pd.read_csv(PROJECT_DIR / "01_INPUTS" / "firms_credit_panel.csv").dropna(subset=["SPR"])
+    """Replay the synthetic notebook pipeline through LASSO."""
+    data = simulate_firms(seed=42).dropna(subset=["SPR"])
     train, test, oot = split_data(data, test_size=0.30, random_state=42)
     ratios = train.columns[train.columns.str.match(r"^R\d")].tolist()
     drivers = ratios + ["lAT", "lSALE", "MB", "SIGMA", "BETA", "EXRET", "RSIZE"]
     caps = fit_outlier_caps(train, drivers)
     train, test, oot = (apply_outlier_caps(frame, caps) for frame in (train, test, oot))
     significant, _, kruskal = kruskal_wallis_screen(train, drivers)
-    _, redundant, _, _ = spearman_redundancy_screen(train, significant, kruskal)
-    vif_drivers, _ = vif_screen(train, redundant)
+    retained, _, _, _ = spearman_redundancy_screen(train, significant, kruskal)
+    vif_drivers, _ = vif_screen(train, retained)
     selected, _, _, _ = ordinal_lasso_screen(train, vif_drivers, order=SPR_ORDER)
     return prepare_search(train, test, oot, selected, order=SPR_ORDER[::-1])
 
@@ -361,3 +360,18 @@ def run_model_selection(search: SearchData, *, workers: int = 1) -> dict:
         "expected_signs": {driver: int(sign) for driver, sign in zip(search.drivers, search.expected_signs)},
         "rows": rows,
     }
+
+
+def pick_validation_model(results: dict) -> tuple[dict, str]:
+    """Select a ranked model or a clearly identified fallback for illustration."""
+    rows = [row for row in results["rows"] if row.get("penalized") is not None]
+    if not rows:
+        raise RuntimeError("No fitted model has a penalized Somers' D score.")
+    ranked = sorted(rows, key=lambda row: (-row["penalized"], row["k"], row["drivers"]))
+    for row in ranked:
+        if row.get("eligible"):
+            return row, "All five training criteria"
+    for row in ranked:
+        if all(row.get(key) for key in ("global_ok", "wald_ok", "sign_ok")):
+            return row, "Global significance, slope significance and coefficient signs"
+    return ranked[0], "Highest penalized Somers' D among successful fits (illustration only)"

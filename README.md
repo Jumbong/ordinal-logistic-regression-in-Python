@@ -1,10 +1,10 @@
 # Ordinal Logistic Regression in Python
 
-This project builds and validates an ordinal logistic regression model for corporate credit ratings. The seven grades range from CCC/C (1) to AAA (7).
+This project builds and validates an ordinal logistic regression model on a synthetic corporate credit panel. It assigns seven simulated grades from CCC/C (1) to AAA (7).
 
 ## Reproduce the analysis
 
-Use Python 3.13 and install R so that `Rscript` is on your PATH for the initial data setup. From the repository root, create an environment and launch Jupyter.
+Use Python 3.13. From the repository root, create an environment and launch Jupyter.
 
 ```bash
 python -m venv .venv
@@ -13,7 +13,11 @@ python -m pip install -r requirements.txt
 jupyter notebook
 ```
 
-Open `launch.ipynb` and run all cells. When the input is missing, the notebook downloads the firms dataset and prepares `01_INPUTS/firms_credit_panel.csv`. It uses 1985–2010 for training and testing and reserves 2011–2013 for out-of-time evaluation. [Notebook](launch.ipynb) · [Data source](https://statmath.wu.ac.at/~hornik/DTM/firms.RData)
+Open `launch.ipynb` and run all cells. The notebook generates 26,620 observations for 2,961 fictional firms with seed `42` and writes `01_INPUTS/firms_credit_panel_synthetic.csv`. It uses 1985–2010 for training and testing and reserves 2011–2013 for out-of-time evaluation. [Notebook](launch.ipynb) · [Generator](simulate_firms.py)
+
+## Data provenance
+
+The simulation follows the published column definitions of the WU Vienna teaching dataset. All firm records, financial variables, ratings and defaults are generated independently. [Schema documentation](https://statmath.wu.ac.at/~hornik/DTM/firms.pdf)
 
 ## Project structure
 
@@ -24,9 +28,9 @@ Open `launch.ipynb` and run all cells. When the input is missing, the notebook d
 
 ## Results
 
-- Diagnostics and performance for the 1,023 candidate models. [Model selection workbook](02_OUTPUTS/ordinal_model_selection.xlsx)
+- Diagnostics and performance for the 2,047 subsets of the 11 LASSO-selected drivers. [Model selection workbook](02_OUTPUTS/ordinal_model_selection.xlsx)
 - Mean risk driver values by observed grade. [Risk driver profiles](02_OUTPUTS/risk_driver_profiles.png)
-- Six-driver model validation on Train, Test, and OOT. [Confusion matrices](02_OUTPUTS/six_driver_confusion_matrices.png) · [Rating replication tables](02_OUTPUTS/six_driver_signed_replication.png)
+- Validation of the nine-driver model on Train, Test and OOT. The model ranks first by penalized Somers’ D among candidates that pass the significance and sign criteria. The proportional-odds and residual-independence tests both reject their null hypotheses for this model. [Confusion matrices](02_OUTPUTS/model_confusion_matrices.png) · [Rating replication tables](02_OUTPUTS/model_signed_replication.png)
 
 ## License
 
