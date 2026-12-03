@@ -15,9 +15,11 @@ jupyter notebook
 
 Open `launch.ipynb` and run all cells. The notebook generates 26,620 observations for 2,961 fictional firms with seed `42` and writes `01_INPUTS/firms_credit_panel_synthetic.csv`. It uses 1985–2010 for training and testing and reserves 2011–2013 for out-of-time evaluation. [Notebook](launch.ipynb) · [Generator](simulate_firms.py)
 
-## Data provenance
+## Data & licensing
 
 The simulation follows the published column definitions of the WU Vienna teaching dataset. All firm records, financial variables, ratings and defaults are generated independently. [Schema documentation](https://statmath.wu.ac.at/~hornik/DTM/firms.pdf)
+
+The synthetic CSV in `data/` is dedicated to the public domain under CC0 1.0 Universal. Anyone can download, copy, modify and redistribute it for any purpose, including teaching, research and commercial use. [Download the CSV](https://raw.githubusercontent.com/Jumbong/ordinal-logistic-regression-in-Python/main/data/firms_credit_panel_synthetic.csv) · [Data license](data/LICENSE)
 
 ## Project structure
 
