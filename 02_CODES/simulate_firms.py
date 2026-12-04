@@ -9,6 +9,12 @@ import pandas as pd
 from scipy.special import expit
 
 
+# Persistence of firm finances, firm-level rating effect, annual rating noise and the
+# hysteresis band of the agency (it moves a firm only when the score leaves its grade by this margin).
+SHOCK_PERSISTENCE = 0.92
+FIRM_EFFECT_SD = 0.90
+RATING_NOISE = 0.12
+RATING_BAND = 0.35
 N_FIRMS = 2_961
 N_OBSERVATIONS = 26_620
 N_UNRATED = 1_165
@@ -59,8 +65,23 @@ def _financial_factors(rng, firms, periods):
     baselines = rng.normal(size=(N_FIRMS, n_factors))
     shocks = rng.normal(size=(N_FIRMS, len(YEARS), n_factors))
     for period in range(1, len(YEARS)):
-        shocks[:, period] = 0.65 * shocks[:, period - 1] + np.sqrt(1 - 0.65**2) * shocks[:, period]
+        shocks[:, period] = (
+            SHOCK_PERSISTENCE * shocks[:, period - 1] + np.sqrt(1 - SHOCK_PERSISTENCE**2) * shocks[:, period]
+        )
     return 0.80 * baselines[firms] + 0.60 * shocks[firms, periods]
+
+
+def _sticky_codes(score, firms, cuts, band):
+    """Grade an agency would assign: a firm keeps its grade until its score leaves the grade by more than band."""
+    cuts = np.asarray(cuts)
+    codes = np.searchsorted(cuts, score)
+    lower = np.r_[-np.inf, cuts]
+    upper = np.r_[cuts, np.inf]
+    for i in range(1, len(score)):
+        previous = codes[i - 1]
+        if firms[i] == firms[i - 1] and lower[previous] - band <= score[i] < upper[previous] + band:
+            codes[i] = previous
+    return codes
 
 
 def _ratio(numerator, denominator):
@@ -68,6 +89,12 @@ def _ratio(numerator, denominator):
     return np.divide(
         numerator, denominator, out=np.zeros_like(numerator), where=np.abs(denominator) > 0.002
     )
+
+
+def _relative_size(market_cap, years):
+    """Market value relative to an assumed market 25 times larger than the panel each year."""
+    totals = pd.Series(market_cap).groupby(years).transform("sum").to_numpy()
+    return market_cap / (25 * totals)
 
 
 def simulate_firms(seed: int = 42) -> pd.DataFrame:
@@ -112,13 +139,16 @@ def simulate_firms(seed: int = 42) -> pd.DataFrame:
         0.65 * earnings - 0.58 * leverage + 0.38 * liquidity + 0.48 * size
         - 0.33 * funding - 0.37 * debt_mix - 0.28 * investment + 0.23 * turnover
         + 0.35 * market + cycle + sector_effect
-        + rng.normal(0, 0.55, N_FIRMS)[firms] + rng.logistic(0, 0.42, N_OBSERVATIONS)
+        + rng.normal(0, FIRM_EFFECT_SD, N_FIRMS)[firms] + rng.logistic(0, RATING_NOISE, N_OBSERVATIONS)
     )
-    grade_codes = np.searchsorted(GRADE_CUTS, score)
+    grade_codes = _sticky_codes(score, firms, GRADE_CUTS, RATING_BAND)
     ratings = GRADES[grade_codes]
-    detailed_ratings = DETAILED_GRADES[np.searchsorted(DETAILED_CUTS, score)]
-    pd_score = -1.75 - 0.90 * grade_codes.astype(float)
-    default = rng.random(N_OBSERVATIONS) < expit(pd_score)
+    lower = np.r_[-np.inf, GRADE_CUTS][grade_codes]
+    upper = np.r_[GRADE_CUTS, np.inf][grade_codes]
+    detailed_ratings = DETAILED_GRADES[np.searchsorted(DETAILED_CUTS, np.clip(score, lower + 1e-9, upper - 1e-9))]
+    # Default intensity rises with the grade code; the PD score column is a fixed log-odds scale per grade.
+    default = rng.random(N_OBSERVATIONS) < expit(-1.75 - 0.90 * grade_codes.astype(float))
+    pd_score = -1.25 - 1.85 * grade_codes.astype(float)
     oot = years >= OOT_START
     n_oot_unrated = oot.sum() - N_OOT_RATED
     unrated = np.concatenate([
@@ -141,7 +171,7 @@ def simulate_firms(seed: int = 42) -> pd.DataFrame:
         "R4": _ratio(cash_flow - capex + interest, interest), "R5": current_assets / current_liabilities,
         "R6": cash / current_liabilities, "R7": cash, "R7M": cash / market_assets,
         "R8.Altman1": current_assets - current_liabilities, "R9": fixed_assets, "R10": intangibles,
-        "R11": liabilities, "R11M": liabilities / market_assets, "R12": debt, "R13": _ratio(debt, ebitda),
+        "R11": liabilities, "R11M": liabilities / market_assets, "R12": debt, "R13": np.where(ebitda > 0.002, np.minimum(_ratio(debt, ebitda), 60.0), 0.0),
         "R14": equity, "R15": equity / fixed_assets, "R16": equity / liabilities,
         "R16M.Altman4": market_equity / liabilities, "R17": debt / (debt + equity),
         "R17M": debt / (debt + market_equity), "R18": long_debt / (long_debt + equity),
@@ -159,7 +189,7 @@ def simulate_firms(seed: int = 42) -> pd.DataFrame:
         "SIGMA": 0.22 * np.exp(0.30 * market + 0.22 * leverage - 0.16 * size),
         "BETA": 1 + 0.27 * market + 0.19 * leverage + rng.normal(0, 0.16, N_OBSERVATIONS),
         "EXRET": 0.02 + 0.10 * market + 0.12 * rng.standard_t(5, N_OBSERVATIONS) + 0.12 * cycle,
-        "RSIZE": log_assets + np.log(market_equity) - 10,
+        "RSIZE": _relative_size(np.exp(log_assets) * market_equity, years),
         "SPR": ratings, "SPR21": detailed_ratings, "PDscore.SPR": pd_score,
         "default": np.where(default, "yes", "no"),
     })

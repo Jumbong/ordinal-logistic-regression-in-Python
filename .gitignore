@@ -1,4 +1,8 @@
-/01_INPUTS/
+# Data: only the synthetic panel and its license are published
+/01_INPUTS/*
+!/01_INPUTS/firms_credit_panel_synthetic.csv
+!/01_INPUTS/LICENSE
+
 /firms.RData
 /.venv/
 __pycache__/
